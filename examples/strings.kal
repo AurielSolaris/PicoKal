@@ -1,0 +1,29 @@
+# String operations demo.
+var s = "Hello, World!".
+
+stdout "String: " s "\n".
+stdout "Length: " $(len s) "\n".
+stdout "Char 0: " s[0] "\n".
+
+# f-string formatting
+var name = "Kal".
+var ver  = 1.
+stdout f("PicoKal {} v{}", name, ver) "\n".
+
+# String comparison
+var a = "apple".
+var b = "banana".
+if a == b {
+    stdout "same\n".
+}
+else {
+    stdout a " != " b "\n".
+}
+
+# Type introspection
+type s -> t.
+stdout "type of s: " t "\n".
+type 42 -> nt.
+stdout "type of 42: " nt "\n".
+type [1,2] -> lt.
+stdout "type of [1,2]: " lt "\n".

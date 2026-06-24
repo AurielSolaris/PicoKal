@@ -1,0 +1,17 @@
+# FizzBuzz: classic example of conditionals and loops.
+var i = 1.
+loop i <= 20 {
+    if $(i % 15) == 0 {
+        stdout "FizzBuzz\n".
+    }
+    elif $(i % 3) == 0 {
+        stdout "Fizz\n".
+    }
+    elif $(i % 5) == 0 {
+        stdout "Buzz\n".
+    }
+    else {
+        stdout i "\n".
+    }
+    i = i + 1.
+}

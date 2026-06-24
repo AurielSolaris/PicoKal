@@ -1,0 +1,24 @@
+# Dictionary operations demo.
+var person = #(name: "Alice", age: 30, city: "Wonderland").
+
+stdout "Person: " person "\n".
+stdout "Name:   " person["name"] "\n".
+stdout "Age:    " person["age"] "\n".
+
+keys person -> ks.
+stdout "Keys: " ks "\n".
+
+values person -> vs.
+stdout "Values: " vs "\n".
+
+# Check if key exists
+exists person "name" -> has_name.
+stdout "Has 'name': " has_name "\n".
+
+exists person "phone" -> has_phone.
+stdout "Has 'phone': " has_phone "\n".
+
+# Update / merge
+var extra = #(phone: "123-456", city: "Newland").
+update person extra -> merged.
+stdout "Merged: " merged "\n".

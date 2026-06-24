@@ -1,0 +1,16 @@
+var score = 75.
+if score > 60 {
+    stdout "Passed!\n".
+}.
+
+var a = 10.
+var b = 20.
+stdout "a + b = " $(a + b) "\n".
+
+var i = 0.
+loop i < 3 {
+    stdout "i = " i "\n".
+    i = i + 1.
+}.
+
+stdout "Done!\n".

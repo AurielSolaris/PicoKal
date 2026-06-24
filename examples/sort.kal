@@ -1,0 +1,20 @@
+# Bubble sort — mirrors the example from the original Kal README.
+fn sort -> data {
+    var i = 0.
+    loop i < $(len data) {
+        var j = i.
+        loop j < $(len data) {
+            if data[i] > data[j] {
+                var tmp = data[i].
+                data[i] = data[j].
+                data[j] = tmp.
+            }
+            j = j + 1.
+        }
+        i = i + 1.
+    }
+    <- data.
+}
+
+:sort [3, 1, 5, 4, 2] -> result.
+stdout "Sorted: " result "\n".

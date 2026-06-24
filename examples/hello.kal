@@ -1,0 +1,44 @@
+# Simple PicoKal test program
+stdout "Hello from PicoKal!" "\n".
+
+var x = 42.
+stdout "x = " x "\n".
+
+var name = "PicoKal".
+stdout "Name: " name "\n".
+
+# Test arithmetic
+var a = 10.
+var b = 20.
+stdout "a + b = " $(a + b) "\n".
+
+# Test list
+var nums = [1, 2, 3, 4, 5].
+stdout "List: " nums "\n".
+stdout "Length: " $(len nums) "\n".
+
+# Test dict
+var person = #(name: "Alice", age: 30).
+stdout "Person: " person "\n".
+
+# Test function
+fn greet -> name {
+    stdout "Hello, " name "!\n".
+    <- "done".
+}
+:greet "World".
+
+# Test if
+var score = 75.
+if score > 60 {
+    stdout "Passed!\n".
+}.
+
+# Test loop
+var i = 0.
+loop i < 5 {
+    stdout "i = " i "\n".
+    i = i + 1.
+}.
+
+stdout "Done!\n".

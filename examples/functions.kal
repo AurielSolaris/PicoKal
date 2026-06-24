@@ -1,0 +1,47 @@
+# Functions: definitions, default args, recursion, return values.
+
+# Simple function with a return value
+fn square -> x {
+    <- $(x * x).
+}
+
+:square 5 -> s.
+stdout "5 squared = " s "\n".
+
+# Default argument
+fn greet -> name : "World" {
+    stdout "Hello, " name "!\n".
+}
+
+:greet "Kal".
+:greet.
+
+# Recursive factorial
+fn factorial -> n {
+    if n <= 1 {
+        <- 1.
+    }
+    :factorial $(n - 1) -> sub.
+    <- $(n * sub).
+}
+
+var i = 0.
+loop i <= 7 {
+    :factorial i -> f.
+    stdout i "! = " f "\n".
+    i = i + 1.
+}
+
+# Function returning a list
+fn range -> start, stop {
+    var result = [].
+    var i = start.
+    loop i < stop {
+        push result i.
+        i = i + 1.
+    }
+    <- result.
+}
+
+:range 1 6 -> r.
+stdout "range(1,6) = " r "\n".

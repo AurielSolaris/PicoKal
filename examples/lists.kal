@@ -1,0 +1,28 @@
+# List operations demo.
+var nums = [10, 20, 30, 40, 50].
+
+stdout "Original: " nums "\n".
+stdout "Length:   " $(len nums) "\n".
+stdout "First:    " $(first nums) "\n".
+stdout "Last:     " $(last nums) "\n".
+
+push nums 60.
+stdout "After push 60: " nums "\n".
+
+pop nums.
+stdout "After pop: " nums "\n".
+
+reverse nums.
+stdout "Reversed: " nums "\n".
+
+var doubled = [].
+var i = 0.
+loop i < $(len nums) {
+    push doubled $(nums[i] * 2).
+    i = i + 1.
+}
+stdout "Doubled: " doubled "\n".
+
+# Slice
+slice nums 1 3 -> part.
+stdout "Slice [1:3]: " part "\n".
