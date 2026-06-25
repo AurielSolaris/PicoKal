@@ -529,6 +529,12 @@ function M.tokenize_lines(lines)
     return M.tokenize(source)
 end
 
+-- Allow the VM (or any embedder) to register new command names so the parser
+-- knows how to dispatch them: multiple space-separated args, optional -> target.
+function M.register_command(name)
+    all_config[name] = group_3
+end
+
 M.get_head = get_head
 M.parse_line = parse_line
 M.get_config = get_config

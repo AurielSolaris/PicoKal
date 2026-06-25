@@ -21,6 +21,7 @@ PicoKal implements the [Kal programming language](https://github.com/KILLineffic
 13. [Strings](#strings)
 14. [Builtins](#builtins)
 15. [Type System](#type-system)
+16. [Embedding API](#embedding-api)
 
 ---
 
@@ -584,4 +585,126 @@ stdout "Sorted: " result "\n".
 Output:
 ```
 Sorted: [1, 2, 3, 4, 5]
+```
+
+---
+
+## Embedding API
+
+PicoKal is designed to be embedded inside a Lua 5.4 host. `require("vm")` returns the VM module, which exposes the following API.
+
+### `M.register(name, fn)`
+
+Register a native Lua function as a PicoKal builtin, callable from any script.
+
+```lua
+vm.register("multiply", function(args, target, globals, functions, depth)
+    local a = tonumber(args[1]) or 0
+    local b = tonumber(args[2]) or 0
+    return vm.value.number(a * b)
+end)
+```
+
+The callback signature matches the internal builtin convention:
+
+| Parameter   | Type   | Description                                      |
+|-------------|--------|--------------------------------------------------|
+| `args`      | table  | Raw string tokens from the script (e.g. `{"5", "3"}`) |
+| `target`    | string | The `->` capture variable name, or `""`          |
+| `globals`   | table  | The active execution context's globals struct    |
+| `functions` | table  | The active function table                        |
+| `depth`     | number | Current scope depth                              |
+
+If the callback returns a PicoKal value (built with `M.value.*`), it is automatically stored into the `->` target variable. Callbacks that only produce side-effects (like `stdout`) return nothing.
+
+From a Kal script the function is called like any other builtin:
+
+```kal
+multiply 6 7 -> r.
+stdout r "\n".        # 42
+```
+
+### `M.new_context([args])`
+
+Create a fresh, persistent execution context. The context holds the variable table, call stack, defer stack, and function table — all of which survive across multiple `M.eval` calls.
+
+```lua
+local ctx = vm.new_context({"arg1", "arg2"})
+```
+
+`args` is an optional Lua sequence of strings that become the `ARGS` list inside the script. If omitted, `ARGS` is an empty list.
+
+### `M.eval(ctx, source)`
+
+Evaluate a Kal source string inside an existing context. Variables and functions declared in one call are visible in all subsequent calls on the same context.
+
+```lua
+local ctx = vm.new_context()
+vm.eval(ctx, "var x = 10.")
+vm.eval(ctx, 'stdout x "\\n".')   -- prints: 10
+```
+
+Raises a Lua error on script failure. Use `M.pcall` if you need to handle errors gracefully.
+
+### `M.pcall(ctx, source)`
+
+Protected evaluation. Returns `ok, err` instead of raising.
+
+```lua
+local ok, err = vm.pcall(ctx, source)
+if not ok then
+    print("script error: " .. err)
+end
+```
+
+| Return    | Type    | Meaning                            |
+|-----------|---------|------------------------------------|
+| `ok`      | boolean | `true` on success, `false` on failure |
+| `err`     | string or nil | Error message on failure, `nil` on success |
+
+On failure the context is automatically reset to a clean state: depth is set to 0, call and defer stacks are cleared, and any open variable scopes above the global scope are dropped. The global scope (depth 0) — including all variables declared before the failure — is preserved, so the context remains fully usable.
+
+### `M.value`
+
+A table of constructors for building PicoKal values inside `M.register` callbacks.
+
+| Constructor              | PicoKal type | Example                           |
+|--------------------------|--------------|-----------------------------------|
+| `M.value.number(n)`      | `Number`     | `M.value.number(42)`              |
+| `M.value.string(s)`      | `String`     | `M.value.string("hello")`         |
+| `M.value.list(items)`    | `List`       | `M.value.list({M.value.number(1)})` |
+| `M.value.dict(data, keys)` | `Dict`    | `M.value.dict({x=v}, {"x"})`      |
+| `M.value.null()`         | `Null`       | `M.value.null()`                  |
+
+`items` for `list` is a Lua sequence of PicoKal values. `data` for `dict` is a Lua table keyed by string, and `keys` is a Lua sequence of those keys in insertion order.
+
+### Full embedding example
+
+```lua
+local vm = require("vm")
+
+-- Native function: wraps Lua's os.date
+vm.register("today", function(args, target, globals, functions, depth)
+    return vm.value.string(os.date("%Y-%m-%d"))
+end)
+
+local ctx = vm.new_context()
+
+vm.eval(ctx, [[
+fn greet -> name {
+    stdout "Hello, " name "!\n".
+}
+]])
+
+vm.eval(ctx, [[
+today -> d.
+:greet d.
+]])
+
+local ok, err = vm.pcall(ctx, ":no_such_fn.")
+if not ok then
+    io.write("caught: " .. err .. "\n")
+end
+
+vm.eval(ctx, 'stdout "done\\n".')
 ```

@@ -26,12 +26,48 @@ stdout "Hello, World!\n".
 
 - Variables: `var`, `const`, `static`, `inert`
 - Conditionals: `if`, `elif`, `else`
-- Loops: `loop` (while-style and C-style for)
-- Functions: `fn`, default arguments, recursion
+- Loops: `loop` (while-style and for-in)
+- Functions: `fn`, default arguments, variadic, recursion
 - Return values: `<-` and `->` target operator
 - Lists and dicts with builtins
-- String operations
+- String operations and f-strings
 - Expression substitution: `$(expr)`
+- Defer: `defer expr`
+
+## Embedding
+
+PicoKal is designed to be embedded inside a Lua 5.4 host. `require("vm")` gives you a context-based API:
+
+```lua
+local vm = require("vm")
+
+-- Register a native Lua function callable from Kal scripts.
+vm.register("add", function(args, target, globals, functions, depth)
+    local a = tonumber(args[1]) or 0
+    local b = tonumber(args[2]) or 0
+    return vm.value.number(a + b)
+end)
+
+-- Create a persistent context (state survives across eval calls).
+local ctx = vm.new_context()
+
+vm.eval(ctx, [[
+    add 10 32 -> result.
+    stdout result "\n".
+]])
+-- prints: 42
+
+-- Protected eval: returns ok, err instead of raising on script error.
+local ok, err = vm.pcall(ctx, ":undefined_fn.")
+if not ok then
+    print("caught: " .. err)
+end
+
+-- Context is still usable after a failed pcall.
+vm.eval(ctx, 'stdout "still alive\\n".')
+```
+
+See [examples/embed.lua](examples/embed.lua) for a full demo and [DOCS.md](DOCS.md) for the complete embedding API reference.
 
 ## License
 

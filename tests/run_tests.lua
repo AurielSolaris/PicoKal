@@ -285,6 +285,123 @@ stdout t "\n".
 ]], "Null\n")
 
 -- ============================================================
+-- Embedding API
+-- ============================================================
+
+-- Like capture() but operates on a context instead of vm.run.
+local function capture_ctx(ctx, source)
+    local out = {}
+    local old_write = io.write
+    io.write = function(s) table.insert(out, s) end
+    local ok, err = vm.pcall(ctx, source)
+    io.write = old_write
+    if not ok then return nil, err end
+    return table.concat(out)
+end
+
+local function expect_true(name, val, msg)
+    if val then
+        print("[PASS] " .. name)
+        passed = passed + 1
+    else
+        print("[FAIL] " .. name .. (msg and (" -- " .. msg) or ""))
+        failed = failed + 1
+    end
+end
+
+-- M.register: host registers a native builtin, script calls it
+do
+    vm.register("add_one", function(args, target, globals, functions, depth)
+        local n = tonumber(args[1]) or 0
+        return vm.value.number(n + 1)
+    end)
+    local ctx = vm.new_context()
+    local got = capture_ctx(ctx, [[
+add_one 41 -> r.
+stdout r "\n".
+]])
+    if got == "42\n" then
+        print("[PASS] embed_register")
+        passed = passed + 1
+    else
+        print("[FAIL] embed_register -- got: " .. vim_repr(tostring(got)))
+        failed = failed + 1
+    end
+end
+
+-- M.new_context + M.eval: state persists across two eval calls
+do
+    local ctx = vm.new_context()
+    local out1 = {}
+    local old_write = io.write
+    io.write = function(s) table.insert(out1, s) end
+    vm.eval(ctx, "var counter = 10.")
+    vm.eval(ctx, "stdout counter \"\\n\".")
+    io.write = old_write
+    local got = table.concat(out1)
+    if got == "10\n" then
+        print("[PASS] embed_context_persist")
+        passed = passed + 1
+    else
+        print("[FAIL] embed_context_persist -- got: " .. vim_repr(got))
+        failed = failed + 1
+    end
+end
+
+-- M.new_context + M.eval: functions defined in one eval visible in next
+do
+    local ctx = vm.new_context()
+    local got = capture_ctx(ctx, [[
+fn triple -> x {
+    <- $(x * 3).
+}
+]])
+    -- now call it in a second eval
+    got = capture_ctx(ctx, [[
+:triple 7 -> r.
+stdout r "\n".
+]])
+    if got == "21\n" then
+        print("[PASS] embed_fn_persist")
+        passed = passed + 1
+    else
+        print("[FAIL] embed_fn_persist -- got: " .. vim_repr(tostring(got)))
+        failed = failed + 1
+    end
+end
+
+-- M.pcall success: returns true, nil
+do
+    local ctx = vm.new_context()
+    local ok, err = vm.pcall(ctx, "var x = 1.")
+    expect_true("embed_pcall_ok", ok == true and err == nil,
+        "ok=" .. tostring(ok) .. " err=" .. tostring(err))
+end
+
+-- M.pcall failure: returns false with an error string, does not raise
+do
+    local ctx = vm.new_context()
+    local ok, err = vm.pcall(ctx, ":no_such_fn.")
+    expect_true("embed_pcall_err",
+        ok == false and type(err) == "string" and #err > 0,
+        "ok=" .. tostring(ok) .. " err=" .. tostring(err))
+end
+
+-- M.pcall isolates errors: context still usable after a failed eval
+do
+    local ctx = vm.new_context()
+    vm.pcall(ctx, ":boom.")         -- fails silently
+    local got = capture_ctx(ctx, 'stdout "alive\\n".')
+    if got == "alive\n" then
+        print("[PASS] embed_pcall_isolation")
+        passed = passed + 1
+    else
+        print("[FAIL] embed_pcall_isolation -- got: " .. vim_repr(tostring(got)))
+        failed = failed + 1
+    end
+end
+
+-- ============================================================
 -- Summary
 -- ============================================================
 print(string.format("\n%d passed, %d failed", passed, failed))

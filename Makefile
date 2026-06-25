@@ -36,7 +36,7 @@ ENTRY := picokal.lua
 # Targets
 # ---------------------------------------------------------------------------
 
-.PHONY: all run test examples check help
+.PHONY: all run test examples embed check help
 
 all: help
 
@@ -71,6 +71,10 @@ examples: check
 	done
 endif
 
+## embed            — Run the embedding API demo (examples/embed.lua)
+embed: check
+	$(LUA) examples/embed.lua
+
 ## check            — Verify the Lua interpreter is available
 check:
 	@$(LUA) -e "io.write('Lua OK: ' .. _VERSION .. '\n')" 2>/dev/null || \
@@ -84,6 +88,7 @@ help:
 	@echo "  make run FILE=<path>   Run a .kal program"
 	@echo "  make test              Run the test suite"
 	@echo "  make examples          Run all example programs"
+	@echo "  make embed             Run the embedding API demo"
 	@echo "  make check             Verify Lua is found"
 	@echo ""
 	@echo "  Detected Lua : $(LUA)"

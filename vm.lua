@@ -1841,7 +1841,13 @@ function M.execute(tokens, functions, globals, auto_return, fn_defer, top_return
 
         -- Built-in instructions
         if builtins[ins] then
-            builtins[ins](cmd_values, cmd.target, globals, functions, depth)
+            local _result = builtins[ins](cmd_values, cmd.target, globals, functions, depth)
+            -- Auto-capture: if the builtin returned a value and a -> target was given,
+            -- store it. Builtins that already called vartable_set get an idempotent
+            -- re-assign; host-registered functions that only return get it for free.
+            if _result ~= nil and cmd.target and cmd.target ~= "" then
+                vartable_set(globals.vt, cmd.target, _result, depth)
+            end
             line = line + 1
             goto continue
         end
@@ -1894,6 +1900,75 @@ function M.execute(tokens, functions, globals, auto_return, fn_defer, top_return
 
     globals.depth = depth
     return nil
+end
+
+-- ============================================================
+-- Embedding API
+-- ============================================================
+
+function M.register(name, fn)
+    builtins[name] = fn
+    lexer.register_command(name)
+end
+
+-- Value constructors for host code used inside M.register callbacks.
+-- Each mirrors the internal make_* helpers so host functions can build
+-- PicoKal values without reaching into vm internals.
+M.value = {
+    number = make_number,
+    string = make_string,
+    list   = make_list,
+    dict   = make_dict,
+    null   = make_null,
+}
+
+function M.new_context(args)
+    local ctx = {
+        globals = {
+            vt         = new_vartable(),
+            depth      = 0,
+            defer_stack = {},
+            call_stack  = {},
+        },
+        functions = {},
+    }
+    local args_list = make_list({})
+    if args then
+        for _, arg in ipairs(args) do
+            table.insert(args_list.items, make_string(tostring(arg)))
+        end
+    end
+    vartable_set(ctx.globals.vt, "ARGS", args_list, 0)
+    return ctx
+end
+
+function M.eval(ctx, source)
+    local processed = lexer.preprocess(source)
+    local tokens, fns = lexer.tokenize_lines(processed)
+    for name, fn in pairs(fns) do
+        ctx.functions[name] = fn
+    end
+    ctx.globals.depth = 0
+    M.execute(tokens, ctx.functions, ctx.globals, false, true, false)
+end
+
+-- Protected evaluation: returns ok, err instead of raising.
+-- On success ok=true, err=nil. On failure ok=false, err=error string.
+-- The context is reset to a clean execution state on failure so it remains usable.
+function M.pcall(ctx, source)
+    local ok, err = pcall(M.eval, ctx, source)
+    if not ok then
+        ctx.globals.depth      = 0
+        ctx.globals.call_stack  = {}
+        ctx.globals.defer_stack = {}
+        -- Drop any open scopes above depth 0 left by the aborted execution.
+        -- Depth 0 (scopes[1]) is the global scope and must be preserved.
+        for i = 2, #ctx.globals.vt.scopes do
+            ctx.globals.vt.scopes[i] = nil
+        end
+        return false, tostring(err)
+    end
+    return true, nil
 end
 
 -- ============================================================
